@@ -110,6 +110,25 @@
     skipNarrationButton.textContent = "Continue to slideshow";
   }
 
+  function setNarrationBlocked() {
+    narrationError = null;
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Play narration";
+    voiceNotice.textContent = "Your browser blocked narration autoplay. Tap Play narration to start; the written tribute remains below.";
+    skipNarrationButton.textContent = "Continue to slideshow";
+  }
+
+  function handleNarrationPlayFailure(error, run) {
+    if (run !== narrationRun || error.name === "AbortError") return;
+    if (error.name === "NotAllowedError") {
+      if (body.classList.contains("production-intro")) showReading();
+      setNarrationBlocked();
+      return;
+    }
+    setNarrationError(error);
+    if (body.classList.contains("production-intro")) showReading();
+  }
+
   function seekPastIntro() {
     skipIntroLeadIn = true;
     if (narrationAudio.readyState < 1) return;
@@ -130,11 +149,7 @@
     const run = narrationRun;
     const playRequest = narrationAudio.play();
     if (playRequest && typeof playRequest.catch === "function") {
-      playRequest.catch((error) => {
-        if (run !== narrationRun) return;
-        setNarrationError(error);
-        if (body.classList.contains("production-intro")) showReading();
-      });
+      playRequest.catch((error) => handleNarrationPlayFailure(error, run));
     }
     introTimer = window.setTimeout(() => {
       if (body.classList.contains("production-intro")) showReading();
@@ -208,9 +223,7 @@
       const run = ++narrationRun;
       const playRequest = narrationAudio.play();
       if (playRequest && typeof playRequest.catch === "function") {
-        playRequest.catch((error) => {
-          if (run === narrationRun) setNarrationError(error);
-        });
+        playRequest.catch((error) => handleNarrationPlayFailure(error, run));
       }
     } else {
       narrationAudio.pause();
