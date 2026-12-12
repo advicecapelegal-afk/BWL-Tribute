@@ -42,16 +42,14 @@ jobs:
           if source.count(start_volume) != 1:
               raise SystemExit("Expected exactly one slideshow volume default")
           source = source.replace(start_volume, '$("volume").value="0.9"', 1)
-          public_volume = '<label class="public-volume" for="volume">Volume <input id="volume" type="range" min="0" max="1" step=".01" value=".9" aria-label="Music volume"></label>'
-          full_button = '<button id="full" aria-label="Fullscreen">'
-          if source.count(full_button) != 1:
-              raise SystemExit("Expected exactly one fullscreen control")
-          button_end = source.index("</button>", source.index(full_button)) + len("</button>")
-          source = source[:button_end] + public_volume + source[button_end:]
+          public_volume = '<div class="public-volume-dock"><label class="public-volume" for="volume">Volume <input id="volume" type="range" min="0" max="1" step=".01" value=".9" aria-label="Music volume"></label></div>'
+          if source.count("<main>") != 1:
+              raise SystemExit("Expected exactly one main element")
+          source = source.replace("<main>", "<main>" + public_volume, 1)
           start_copy = "The slideshow and music will start together. Use the Mute control only if you want silence."
           if source.count(start_copy) != 1:
               raise SystemExit("Expected exactly one slideshow start instruction")
-          source = source.replace(start_copy, "The slideshow will begin when you press the button below.", 1)
+          source = source.replace(start_copy, "Begin Tribute to start the experience.", 1)
           credit = """<div class="public-credit" aria-label="Design credit">
           <span class="public-credit-mark" aria-hidden="true">✺</span>
           <div>
@@ -67,110 +65,15 @@ jobs:
           if source.count("</main>") != 1:
               raise SystemExit("Expected exactly one closing main tag")
           source = source.replace("</main>", credit + "</main>", 1)
-          public_style = """<style id="public-view">
-          header, #banner, .topline, #photos, #music, main > section:not(#written),
-          footer, #status, #slideshow aside, #slideshow .notes, #written .editor,
-          #written .section-head p {
-            display: none !important;
-          }
-          main {
-            max-width: none;
-            width: 100%;
-            padding: 24px 2vw;
-          }
-          #slideshow {
-            grid-template-columns: minmax(0, 1fr);
-            max-width: 90vw;
-            margin: 0 auto 3rem;
-          }
-          #slideshow .stage {
-            width: 100%;
-            aspect-ratio: 16 / 9;
-          }
-          #slideshow .stage.has-photo .slide-photo {
-            width: 55%;
-            height: 100%;
-            right: 0;
-            top: 0;
-            object-fit: contain;
-            padding: clamp(8px, 1vw, 18px);
-          }
-          #slideshow .stage.has-photo .slide-copy {
-            width: 42%;
-            padding: 4%;
-          }
-          #slideshow .public-volume {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-left: 10px;
-            color: var(--green);
-            font-size: 12px;
-            font-weight: 600;
-            white-space: nowrap;
-          }
-          #slideshow .public-volume input {
-            width: clamp(96px, 12vw, 180px);
-            accent-color: var(--gold);
-          }
-          #written {
-            max-width: 960px;
-            margin: 0 auto 48px;
-          }
-          #written .written-layout {
-            grid-template-columns: minmax(0, 1fr);
-            max-width: 800px;
-            margin: 20px auto 0;
-          }
-          .public-credit {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 14px;
-            max-width: 960px;
-            margin: 0 auto 48px;
-            padding: 22px 26px;
-            background: var(--paper);
-            border: 1px solid var(--line);
-            border-left: 4px solid var(--gold);
-            border-radius: 16px;
-            color: var(--green);
-          }
-          .public-credit-mark { color: var(--gold); font-size: 28px; line-height: 1; }
-          .public-credit p { margin: 3px 0; }
-          .public-credit-contact { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; }
-          .public-credit a { color: var(--green); text-decoration-color: var(--gold); }
-          @media (max-width: 650px) {
-            main { padding: 16px 3vw; }
-            #slideshow { max-width: 100%; margin-bottom: 28px; }
-            #slideshow .stage { aspect-ratio: 4 / 5; }
-            #slideshow .stage.has-photo .slide-photo {
-              top: auto;
-              bottom: 0;
-              right: 0;
-              width: 100%;
-              height: 55%;
-              padding: 7px;
-            }
-            #slideshow .stage.has-photo .slide-copy {
-              width: 100%;
-              height: 45%;
-              min-height: 0;
-              padding: 4% 7%;
-              align-self: flex-start;
-            }
-            #slideshow .stage.has-photo .slide-copy h2 { font-size: clamp(17px, 4.7vw, 22px); }
-            #slideshow .stage.has-photo .slide-copy p { font-size: clamp(10px, 2.8vw, 12px); }
-            #slideshow .controls { flex-wrap: wrap; }
-            #slideshow .public-volume { flex: 1 0 100%; justify-content: flex-end; margin-left: 0; }
-            #slideshow .public-volume input { width: min(62vw, 260px); }
-            #written { margin-bottom: 32px; }
-            .public-credit { display: block; text-align: center; padding: 20px 16px; }
-            .public-credit-contact { flex-direction: column; gap: 6px; }
-          }
-          </style>
-          """
+          if source.count("<body>") != 1:
+              raise SystemExit("Expected exactly one body element")
+          source = source.replace("<body>", '<body class="production-title">', 1)
+          public_css = Path(".github/pages/tribute-production.css").read_text(encoding="utf-8")
+          public_js = Path(".github/pages/tribute-production.js").read_text(encoding="utf-8")
+          public_style = '<style id="public-view">\n' + public_css + "\n</style>"
           public_html = source.replace("</head>", public_style + "</head>", 1)
+          public_script = "<script>\n" + public_js + "\n</script>"
+          public_html = public_html.replace("</body>", public_script + "</body>", 1)
           Path("_site/index.html").write_text(public_html, encoding="utf-8")
           PY
       - uses: actions/upload-pages-artifact@v3
