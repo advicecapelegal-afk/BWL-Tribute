@@ -30,6 +30,7 @@ jobs:
           mkdir _site
           python - <<'PY'
           from pathlib import Path
+          import shutil
 
           source = Path("BWL-Soraya-tribute.html").read_text(encoding="utf-8")
           if source.count("</head>") != 1:
@@ -43,9 +44,10 @@ jobs:
               raise SystemExit("Expected exactly one slideshow volume default")
           source = source.replace(start_volume, '$("volume").value="0.9"', 1)
           public_volume = '<div class="public-volume-dock"><label class="public-volume" for="volume">Volume <input id="volume" type="range" min="0" max="1" step=".01" value=".9" aria-label="Music volume"></label></div>'
+          public_audio = '<audio id="tributeNarration" preload="none" src="soraya-narration.mp3" aria-label="Pre-generated AI narration"></audio>'
           if source.count("<main>") != 1:
               raise SystemExit("Expected exactly one main element")
-          source = source.replace("<main>", "<main>" + public_volume, 1)
+          source = source.replace("<main>", "<main>" + public_volume + public_audio, 1)
           start_copy = "The slideshow and music will start together. Use the Mute control only if you want silence."
           if source.count(start_copy) != 1:
               raise SystemExit("Expected exactly one slideshow start instruction")
@@ -75,6 +77,10 @@ jobs:
           public_script = "<script>\n" + public_js + "\n</script>"
           public_html = public_html.replace("</body>", public_script + "</body>", 1)
           Path("_site/index.html").write_text(public_html, encoding="utf-8")
+          narration = Path("assets/soraya-narration.mp3")
+          if not narration.is_file() or narration.stat().st_size == 0:
+              raise SystemExit("The pre-generated narration asset is missing or empty")
+          shutil.copy2(narration, Path("_site/soraya-narration.mp3"))
           PY
       - uses: actions/upload-pages-artifact@v3
         with:

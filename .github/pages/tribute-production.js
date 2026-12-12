@@ -6,18 +6,19 @@
   const volumeControl = document.getElementById("volume");
   const writtenSection = document.getElementById("written");
   const letter = document.getElementById("letter");
+  const narrationAudio = document.getElementById("tributeNarration");
   const publicCredit = document.querySelector(".public-credit");
-  const synth = window.speechSynthesis;
-  const SpeechUtterance = window.SpeechSynthesisUtterance;
 
-  if (!startPanel || !volumeControl || !writtenSection || !letter || !publicCredit) {
+  if (!startPanel || !volumeControl || !writtenSection || !letter || !narrationAudio || !publicCredit) {
     throw new Error("The tribute production view is missing a required element.");
   }
 
   let introTimer = 0;
   let narrationRun = 0;
-  let activeUtterance = null;
-  let availableVoices = synth ? synth.getVoices() : [];
+  let narrationError = null;
+  let skipIntroLeadIn = false;
+  const introLeadInSeconds = 4.8;
+  const voiceDescription = "Pre-generated AI neural narration using Kokoro-82M's af_heart voice. It is not a human recording.";
 
   const intro = document.createElement("section");
   intro.id = "productionIntro";
@@ -40,11 +41,11 @@
     <span class="reading-flower" aria-hidden="true">✺</span>
     <div class="reading-copy">
       <strong>A reading from the heart</strong>
-      <p id="voiceNotice">Preparing the voice available on this device…</p>
+      <p id="voiceNotice">Pre-generated neural narration will begin after the introduction.</p>
     </div>
     <div class="reading-actions">
       <button class="secondary" id="pauseReading" type="button" hidden>Pause reading</button>
-      <button id="skipNarration" type="button">Continue to slideshow</button>
+      <button id="skipNarration" type="button">Skip narration and continue</button>
     </div>`;
 
   const outro = document.createElement("section");
@@ -80,7 +81,7 @@
       <p class="production-kicker">A tribute from all BWL members</p>
       <h1 id="productionGateTitle">Our sunflower.</h1>
       <p>First, the written tribute will be read aloud; then the photographs will carry the story to its close.</p>
-      <p class="voice-disclosure">Narration uses a female-sounding English voice when available. Voice and accent vary by device and browser.</p>
+      <p class="voice-disclosure">The narration is an offline-generated AI neural voice (Kokoro-82M, af_heart), not a human recording. It is bundled with this page and does not rely on a cloud voice service.</p>
       <button class="cinematic-button" id="beginProduction" type="button">Begin Tribute</button>
     </div>`;
   const gateCard = startPanel.querySelector(".production-gate-card");
@@ -101,59 +102,50 @@
     element.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
+  function setNarrationError(error) {
+    narrationError = error;
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Retry narration";
+    voiceNotice.textContent = "The bundled narration could not be played. The full written tribute remains below.";
+    skipNarrationButton.textContent = "Continue to slideshow";
+  }
+
+  function seekPastIntro() {
+    skipIntroLeadIn = true;
+    if (narrationAudio.readyState < 1) return;
+    narrationAudio.currentTime = Math.min(introLeadInSeconds, narrationAudio.duration || introLeadInSeconds);
+    skipIntroLeadIn = false;
+  }
+
   function beginIntro() {
     window.clearTimeout(introTimer);
+    stopNarration();
+    narrationError = null;
+    skipIntroLeadIn = false;
+    narrationAudio.volume = Number(volumeControl.value);
     gateCard.classList.add("is-leaving");
     setPhase("intro");
     window.setTimeout(() => startPanel.remove(), 650);
     scrollToSection(intro);
-    introTimer = window.setTimeout(showReading, 4800);
+    const run = narrationRun;
+    const playRequest = narrationAudio.play();
+    if (playRequest && typeof playRequest.catch === "function") {
+      playRequest.catch((error) => {
+        if (run !== narrationRun) return;
+        setNarrationError(error);
+        if (body.classList.contains("production-intro")) showReading();
+      });
+    }
+    introTimer = window.setTimeout(() => {
+      if (body.classList.contains("production-intro")) showReading();
+    }, 20000);
     skipIntroButton.focus();
-  }
-
-  function loadVoices() {
-    if (!synth) return Promise.resolve([]);
-    availableVoices = synth.getVoices();
-    if (availableVoices.length) return Promise.resolve(availableVoices);
-
-    return new Promise((resolve) => {
-      let timeout = 0;
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        window.clearTimeout(timeout);
-        synth.removeEventListener("voiceschanged", onVoicesChanged);
-        availableVoices = synth.getVoices();
-        resolve(availableVoices);
-      };
-      const onVoicesChanged = () => {
-        if (synth.getVoices().length) finish();
-      };
-      timeout = window.setTimeout(finish, 1400);
-      synth.addEventListener("voiceschanged", onVoicesChanged);
-    });
-  }
-
-  function selectEnglishVoice(voices) {
-    const english = voices.filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang || ""));
-    const southAfrican = english.filter((voice) => /^en[-_]ZA$/i.test(voice.lang || ""));
-    const femaleSounding = /female|samantha|victoria|karen|susan|serena|zira|aria|jenny|sonia|hazel|salli|kendra|amy|emma|olivia|tessa|fiona|moira|joanna/i;
-    return southAfrican.find((voice) => femaleSounding.test(voice.name))
-      || english.find((voice) => femaleSounding.test(voice.name))
-      || southAfrican[0]
-      || english[0]
-      || null;
   }
 
   function stopNarration() {
     narrationRun += 1;
-    if (activeUtterance) {
-      activeUtterance.onend = null;
-      activeUtterance.onerror = null;
-      activeUtterance = null;
-    }
-    if (synth) synth.cancel();
+    narrationAudio.pause();
+    if (narrationAudio.readyState > 0 && !narrationAudio.error) narrationAudio.currentTime = 0;
     pauseButton.hidden = true;
   }
 
@@ -170,6 +162,7 @@
 
   function showReading() {
     window.clearTimeout(introTimer);
+    if (body.classList.contains("production-reading")) return;
     setPhase("reading");
     scrollToSection(writtenSection);
     const text = letter.innerText.replace(/\s+/g, " ").trim();
@@ -178,56 +171,19 @@
       skipNarrationButton.textContent = "Continue to slideshow";
       return;
     }
-    if (!synth || !SpeechUtterance) {
-      voiceNotice.textContent = "Spoken reading is unavailable in this browser. The full tribute remains below.";
-      skipNarrationButton.textContent = "Continue to slideshow";
+    if (narrationError) {
+      setNarrationError(narrationError);
       skipNarrationButton.focus();
       return;
     }
 
-    const run = ++narrationRun;
-    voiceNotice.textContent = "Finding an English voice available on this device…";
-    loadVoices().then((voices) => {
-      if (run !== narrationRun || !body.classList.contains("production-reading")) return;
-      const voice = selectEnglishVoice(voices);
-      if (!voice) {
-        voiceNotice.textContent = "No English speech voice is available on this device. Read the tribute below, then continue.";
-        skipNarrationButton.textContent = "Continue to slideshow";
-        skipNarrationButton.focus();
-        return;
-      }
-
-      const utterance = new SpeechUtterance(text);
-      activeUtterance = utterance;
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-      utterance.rate = 0.92;
-      utterance.pitch = 1.04;
-      utterance.volume = Number(volumeControl.value);
-      voiceNotice.textContent = `Reading with ${voice.name || "an English voice"} (${voice.lang}). Voice quality and availability vary by device.`;
-      skipNarrationButton.textContent = "Skip reading and continue";
-      pauseButton.hidden = false;
-      utterance.onend = () => {
-        if (run === narrationRun) startSlideshow();
-      };
-      utterance.onerror = (event) => {
-        if (run !== narrationRun || event.error === "canceled" || event.error === "interrupted") return;
-        activeUtterance = null;
-        pauseButton.hidden = true;
-        voiceNotice.textContent = "The device voice could not complete the reading. The full tribute remains below.";
-        skipNarrationButton.textContent = "Continue to slideshow";
-        skipNarrationButton.focus();
-      };
-      try {
-        synth.speak(utterance);
-      } catch (error) {
-        activeUtterance = null;
-        pauseButton.hidden = true;
-        voiceNotice.textContent = `Spoken reading could not start (${error.name}). The full tribute remains below.`;
-        skipNarrationButton.textContent = "Continue to slideshow";
-        skipNarrationButton.focus();
-      }
-    });
+    voiceNotice.textContent = narrationAudio.paused
+      ? "Narration is ready. If playback did not start, use Play narration; the written tribute remains below."
+      : voiceDescription;
+    pauseButton.hidden = false;
+    pauseButton.textContent = narrationAudio.paused ? "Play narration" : "Pause reading";
+    skipNarrationButton.textContent = "Skip narration and continue";
+    pauseButton.focus();
   }
 
   function showOutro() {
@@ -240,22 +196,61 @@
   }
 
   startPanel.querySelector("#beginProduction").addEventListener("click", beginIntro);
-  skipIntroButton.addEventListener("click", showReading);
+  skipIntroButton.addEventListener("click", () => {
+    seekPastIntro();
+    showReading();
+  });
   skipNarrationButton.addEventListener("click", startSlideshow);
   pauseButton.addEventListener("click", () => {
-    if (!synth) return;
-    if (synth.paused) {
-      synth.resume();
-      pauseButton.textContent = "Pause reading";
+    if (narrationAudio.paused) {
+      narrationError = null;
+      narrationAudio.volume = Number(volumeControl.value);
+      const run = ++narrationRun;
+      const playRequest = narrationAudio.play();
+      if (playRequest && typeof playRequest.catch === "function") {
+        playRequest.catch((error) => {
+          if (run === narrationRun) setNarrationError(error);
+        });
+      }
     } else {
-      synth.pause();
+      narrationAudio.pause();
       pauseButton.textContent = "Resume reading";
     }
   });
   volumeControl.addEventListener("input", () => {
-    if (activeUtterance) activeUtterance.volume = Number(volumeControl.value);
+    narrationAudio.volume = Number(volumeControl.value);
   });
   outro.querySelector("#replayTribute").addEventListener("click", beginIntro);
+
+  narrationAudio.addEventListener("loadedmetadata", () => {
+    if (skipIntroLeadIn) seekPastIntro();
+  });
+  narrationAudio.addEventListener("timeupdate", () => {
+    if (body.classList.contains("production-intro") && narrationAudio.currentTime >= introLeadInSeconds) {
+      showReading();
+    }
+  });
+  narrationAudio.addEventListener("playing", () => {
+    if (body.classList.contains("production-reading")) {
+      voiceNotice.textContent = voiceDescription;
+      pauseButton.hidden = false;
+      pauseButton.textContent = "Pause reading";
+    }
+  });
+  narrationAudio.addEventListener("pause", () => {
+    if (body.classList.contains("production-reading") && !narrationError) {
+      pauseButton.hidden = false;
+      pauseButton.textContent = "Resume reading";
+    }
+  });
+  narrationAudio.addEventListener("ended", () => {
+    if (body.classList.contains("production-reading")) startSlideshow();
+  });
+  narrationAudio.addEventListener("error", () => {
+    if (!body.classList.contains("production-intro") && !body.classList.contains("production-reading")) return;
+    setNarrationError(narrationAudio.error || new Error("Audio could not be loaded."));
+    if (body.classList.contains("production-intro")) showReading();
+  });
 
   window.setInterval(() => {
     if (body.classList.contains("production-slideshow") && elapsed >= 540 && !playing) showOutro();

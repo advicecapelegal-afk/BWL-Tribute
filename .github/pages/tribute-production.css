@@ -13,6 +13,10 @@ footer,
   display: none !important;
 }
 
+#tributeNarration {
+  display: none !important;
+}
+
 main {
   width: 100%;
   max-width: none;
