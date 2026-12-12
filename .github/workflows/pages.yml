@@ -25,10 +25,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Prepare site
+      - name: Prepare public tribute view
         run: |
           mkdir _site
-          cp BWL-Soraya-tribute.html _site/index.html
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("BWL-Soraya-tribute.html").read_text(encoding="utf-8")
+          public_style = """<style id="public-view">
+          header, #banner, .topline, #photos, #music, main > section:not(#written),
+          footer, #status, #slideshow aside, #written .editor, #written .section-head p {
+            display: none !important;
+          }
+          #slideshow {
+            grid-template-columns: minmax(0, 1fr);
+            max-width: 960px;
+            margin: 32px auto 56px;
+          }
+          #written {
+            max-width: 960px;
+            margin: 0 auto 56px;
+          }
+          #written .written-layout {
+            grid-template-columns: minmax(0, 1fr);
+            max-width: 800px;
+            margin: 20px auto 0;
+          }
+          </style>
+          """
+          if source.count("</head>") != 1:
+              raise SystemExit("Expected exactly one closing head tag")
+          start_copy = "The slideshow and music will start together. Use the Mute control only if you want silence."
+          if source.count(start_copy) != 1:
+              raise SystemExit("Expected exactly one slideshow start instruction")
+          source = source.replace(start_copy, "The slideshow will begin when you press the button below.", 1)
+          public_html = source.replace("</head>", public_style + "</head>", 1)
+          Path("_site/index.html").write_text(public_html, encoding="utf-8")
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
