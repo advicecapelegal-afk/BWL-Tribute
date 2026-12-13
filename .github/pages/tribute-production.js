@@ -3,6 +3,7 @@
 
   const body = document.body;
   const startPanel = document.getElementById("startPanel");
+  const earlyStartPanel = document.getElementById("earlyStartPanel");
   const volumeControl = document.getElementById("volume");
   const writtenSection = document.getElementById("written");
   const letter = document.getElementById("letter");
@@ -210,7 +211,11 @@
     outro.querySelector("#replayTribute").focus();
   }
 
-  startPanel.querySelector("#beginProduction").addEventListener("click", beginIntro);
+  const beginButton = startPanel.querySelector("#beginProduction");
+  beginButton.addEventListener("click", beginIntro);
+  const startWasRequested = window.__tributeStartRequested === true;
+  earlyStartPanel?.remove();
+  if (startWasRequested) beginButton.click();
   skipIntroButton.addEventListener("click", () => {
     seekPastIntro();
     showReading();
