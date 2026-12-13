@@ -42,6 +42,10 @@ jobs:
           if source.count(volume_markup) != 1 or source.count(start_volume) != 1:
               raise SystemExit("Expected the original music volume controls exactly once")
           source = source.replace(volume_markup, "", 1).replace(start_volume, '$("volume").value="0.9"', 1)
+          frame_delta = "elapsed+(now-last)/1000"
+          if source.count(frame_delta) != 1:
+              raise SystemExit("Expected exactly one slideshow clock update")
+          source = source.replace(frame_delta, "elapsed+Math.max(0,(now-last)/1000)", 1)
 
           public_controls = '<div class="public-volume-dock"><label class="public-volume" for="volume">Volume <input id="volume" type="range" min="0" max="1" step=".01" value=".9" aria-label="Narration and music volume"></label></div>'
           narration = '<audio id="tributeNarration" preload="auto" src="soraya-narration.mp3" aria-label="AI-generated female voice reading the written tribute"></audio>'
