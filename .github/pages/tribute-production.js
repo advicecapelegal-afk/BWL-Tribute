@@ -214,6 +214,7 @@
   const beginButton = startPanel.querySelector("#beginProduction");
   beginButton.addEventListener("click", beginIntro);
   const startWasRequested = window.__tributeStartRequested === true;
+  window.__tributeStartRequested = false;
   earlyStartPanel?.remove();
   if (startWasRequested) beginButton.click();
   skipIntroButton.addEventListener("click", () => {

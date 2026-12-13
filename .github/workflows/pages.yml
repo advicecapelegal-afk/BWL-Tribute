@@ -32,8 +32,10 @@ jobs:
           cp .github/pages/tribute-production.js _site/tribute-production.js
           cp assets/soraya-narration.mp3 _site/soraya-narration.mp3
           python - <<'PY'
+          import os
           from pathlib import Path
 
+          version = os.environ["GITHUB_SHA"]
           source = Path("BWL-Soraya-tribute.html").read_text(encoding="utf-8")
           volume_markup = '<label for="volume">Music volume</label><input id="volume" type="range" min="0" max="1" step=".01" value=".8">'
           start_volume = '$("volume").value="0.3"'
@@ -82,12 +84,12 @@ jobs:
               raise SystemExit("Expected exactly one closing head and body tag")
           source = source.replace(
               "</head>",
-              '<link rel="stylesheet" href="tribute-production.css"></head>',
+              f'<link rel="stylesheet" href="tribute-production.css?v={version}"></head>',
               1,
           )
           source = source.replace(
               "</body>",
-              '<script src="tribute-production.js"></script></body>',
+              f'<script src="tribute-production.js?v={version}"></script></body>',
               1,
           )
           Path("_site/index.html").write_text(source, encoding="utf-8")
