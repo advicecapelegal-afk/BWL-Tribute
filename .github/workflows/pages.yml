@@ -25,10 +25,59 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Prepare site
+      - name: Prepare voice-led tribute
         run: |
           mkdir _site
-          cp BWL-Soraya-tribute.html _site/index.html
+          cp .github/pages/tribute-production.css _site/tribute-production.css
+          cp .github/pages/tribute-production.js _site/tribute-production.js
+          cp assets/soraya-narration.mp3 _site/soraya-narration.mp3
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("BWL-Soraya-tribute.html").read_text(encoding="utf-8")
+          volume_markup = '<label for="volume">Music volume</label><input id="volume" type="range" min="0" max="1" step=".01" value=".8">'
+          start_volume = '$("volume").value="0.3"'
+          if source.count(volume_markup) != 1 or source.count(start_volume) != 1:
+              raise SystemExit("Expected the original music volume controls exactly once")
+          source = source.replace(volume_markup, "", 1).replace(start_volume, '$("volume").value="0.9"', 1)
+
+          public_controls = '<div class="public-volume-dock"><label class="public-volume" for="volume">Volume <input id="volume" type="range" min="0" max="1" step=".01" value=".9" aria-label="Narration and music volume"></label></div>'
+          narration = '<audio id="tributeNarration" preload="auto" src="soraya-narration.mp3" aria-label="AI-generated female voice reading the written tribute"></audio>'
+          if source.count("<main>") != 1:
+              raise SystemExit("Expected exactly one main element")
+          source = source.replace("<main>", "<main>" + public_controls + narration, 1)
+
+          credit = """<div class="public-credit" aria-label="Design credit">
+          <span class="public-credit-mark" aria-hidden="true">✺</span>
+          <div>
+            <p><strong>Design by Cape Law Consortium</strong></p>
+            <p class="public-credit-contact">
+              <span>Call: <a href="tel:0842688505">0842688505</a></span>
+              <span>WhatsApp: 0685219242</span>
+              <span>Email: <a href="mailto:director.capelegal@outlook.com">director.capelegal@outlook.com</a></span>
+            </p>
+          </div>
+          </div>
+          """
+          if source.count("</main>") != 1 or source.count("<body>") != 1:
+              raise SystemExit("Expected exactly one closing main tag and body element")
+          source = source.replace("</main>", credit + "</main>", 1)
+          source = source.replace("<body>", '<body class="production-title">', 1)
+
+          if source.count("</head>") != 1 or source.count("</body>") != 1:
+              raise SystemExit("Expected exactly one closing head and body tag")
+          source = source.replace(
+              "</head>",
+              '<link rel="stylesheet" href="tribute-production.css"></head>',
+              1,
+          )
+          source = source.replace(
+              "</body>",
+              '<script src="tribute-production.js"></script></body>',
+              1,
+          )
+          Path("_site/index.html").write_text(source, encoding="utf-8")
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
